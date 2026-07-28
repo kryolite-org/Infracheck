@@ -159,4 +159,10 @@ Audit completed in 94ms
 
 ## License
 
-Commercial License.
+Licensed under the Functional Source License (FSL-1.1-Apache-2.0).
+See [LICENSE](./LICENSE) for the full text.
+
+In short: you can use, copy, and modify InfraCheck freely — including
+in commercial and production environments — but you may not offer it
+as a competing commercial service. The license automatically converts
+to Apache 2.0 after the conversion period.
