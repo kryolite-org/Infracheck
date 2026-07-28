@@ -64,6 +64,7 @@ func (r *ConsoleReporter) Write(report *types.Report) error {
 		w = os.Stdout
 	}
 	r.writeHeader(w, report)
+	r.writeQuickSummary(w, report)
 	r.writeAssessment(w, report)
 	r.writeScoreBar(w, report)
 	r.writeCategoryScores(w, report)
@@ -72,6 +73,33 @@ func (r *ConsoleReporter) Write(report *types.Report) error {
 	r.writeScoreBreakdown(w, report)
 	r.writeFooter(w, report)
 	return nil
+}
+
+func (r *ConsoleReporter) writeQuickSummary(w io.Writer, report *types.Report) {
+	if !isAllInformational(report) {
+		return
+	}
+
+	fmt.Fprintf(w, "    \033[1;32m✔ No critical issues found.\033[0m\n")
+	fmt.Fprintf(w, "    \033[32m✔ No high-risk findings detected.\033[0m\n")
+	fmt.Fprintf(w, "    \033[32m✔ Your infrastructure appears healthy.\033[0m\n")
+
+	hasAnyAction := false
+	for _, f := range report.Findings {
+		if !strings.HasPrefix(strings.ToLower(f.Solution), "no action") {
+			hasAnyAction = true
+			if f.ID == "LINUX-020" {
+				fmt.Fprintf(w, "    \033[33m◷ One security check needs root privileges.\033[0m\n")
+				fmt.Fprintf(w, "    \033[90m  Run: sudo infracheck audit\033[0m\n")
+			} else {
+				fmt.Fprintf(w, "    \033[33m◷ One finding needs manual attention.\033[0m\n")
+			}
+		}
+	}
+	if !hasAnyAction {
+		fmt.Fprintf(w, "    \033[32m✔ No action required.\033[0m\n")
+	}
+	fmt.Fprintf(w, "\n")
 }
 
 func scoreColor(score int) string {
@@ -143,22 +171,113 @@ func (r *ConsoleReporter) writeAssessment(w io.Writer, report *types.Report) {
 
 	r.writeLine(w, "  ── Overall Assessment ─────────────────────────────────────")
 	fmt.Fprintf(w, "\n")
-	fmt.Fprintf(w, "    %-22s %d/100\n", "Security Score:", report.Score)
-	fmt.Fprintf(w, "    %-22s %s\n", "Highest Severity:", a.RiskLevel)
-	fmt.Fprintf(w, "    %-22s %s\n", "Work Priority:", value(a.WorkPriority))
+
+	overallStatus := a.Health
+	statusColor := "\033[32m"
+	statusBadge := "OK"
+	if strings.ToLower(a.Health) == "critical" || strings.ToLower(a.Health) == "poor" {
+		statusColor = "\033[31m"
+		statusBadge = "!!"
+	} else if strings.ToLower(a.Health) == "fair" {
+		statusColor = "\033[33m"
+		statusBadge = "~~"
+	}
+	fmt.Fprintf(w, "    %-22s [%s%s%s] %s%s%s\n", "Overall status:", statusColor, statusBadge, resetColor, statusColor, overallStatus, resetColor)
+	fmt.Fprintf(w, "    %-22s %d/100\n", "Security score:", report.Score)
+
+	hasAction := hasActionableFindings(report)
+	if isAllInformational(report) && hasAction {
+		fmt.Fprintf(w, "    %-22s \033[33mOptional\033[0m\n", "Action required:")
+	} else if hasAction {
+		fmt.Fprintf(w, "    %-22s \033[33mYes\033[0m\n", "Action required:")
+	} else {
+		fmt.Fprintf(w, "    %-22s \033[32mNo\033[0m\n", "Action required:")
+	}
+
+	riskLabel := severityDisplayName(a.RiskLevel)
+	fmt.Fprintf(w, "    %-22s %s\n", "Highest finding:", value(riskLabel))
+
 	fmt.Fprintf(w, "\n")
 	for _, line := range wrapText(a.Summary, 70) {
 		fmt.Fprintf(w, "    %s\n", line)
 	}
 	fmt.Fprintf(w, "\n")
-	fmt.Fprintf(w, "    %-22s %d total  │  %s%d passed%s  │  %s%d failed%s\n",
+
+	checksFailed := report.Summary.ChecksFailed
+	failedLabel := "failed"
+	failedColor := "\033[31m"
+	if isAllInformational(report) {
+		failedLabel = "informational"
+		failedColor = "\033[36m"
+	}
+	fmt.Fprintf(w, "    %-22s %d total  │  %s%d passed%s  │  %s%d %s%s\n",
 		"Checks:",
 		report.Summary.ChecksTotal,
 		"\033[32m", report.Summary.ChecksPassed, resetColor,
-		"\033[31m", report.Summary.ChecksFailed, resetColor)
-	fmt.Fprintf(w, "    %-22s %d  │  Fix Time:  %s\n",
-		"Issues:", report.Summary.TotalFindings, report.Summary.TotalFixTime)
+		failedColor, checksFailed, failedLabel, resetColor)
+	findingLabel := "Findings:"
+	if isAllInformational(report) {
+		findingLabel = "Informational:"
+	}
+	fixTime := report.Summary.TotalFixTime
+	if fixTime == "N/A" {
+		fmt.Fprintf(w, "    %-22s %d\n", findingLabel, report.Summary.TotalFindings)
+	} else {
+		fmt.Fprintf(w, "    %-22s %d  │  Fix Time:  %s\n", findingLabel, report.Summary.TotalFindings, fixTime)
+	}
 	fmt.Fprintf(w, "\n")
+}
+
+func hasActionableFindings(report *types.Report) bool {
+	for _, f := range report.Findings {
+		if f.ScoreGain > 0 {
+			return true
+		}
+		if f.Severity == types.SeverityInfo && !strings.HasPrefix(strings.ToLower(f.Solution), "no action") {
+			return true
+		}
+	}
+	return false
+}
+
+func isAllInformational(report *types.Report) bool {
+	for _, f := range report.Findings {
+		if f.Severity != types.SeverityInfo {
+			return false
+		}
+	}
+	return true
+}
+
+func severityDisplayName(riskLevel string) string {
+	switch strings.ToLower(riskLevel) {
+	case "info":
+		return "Informational"
+	case "critical":
+		return "Critical"
+	case "high":
+		return "High"
+	case "medium":
+		return "Medium"
+	case "low":
+		return "Low"
+	default:
+		return riskLevel
+	}
+}
+
+func workPriorityDisplay(priority string, report *types.Report) string {
+	switch strings.ToLower(priority) {
+	case "maintenance":
+		return "\033[32mNone\033[0m"
+	case "long-term":
+		if isAllInformational(report) {
+			return "\033[32mNot required\033[0m"
+		}
+		return "\033[34mLong-term\033[0m"
+	default:
+		return value(priority)
+	}
 }
 
 func sortCategoryGroups(scores map[types.Category]int) []types.Category {
@@ -211,7 +330,7 @@ func (r *ConsoleReporter) writeCoverage(w io.Writer, report *types.Report) {
 	fmt.Fprintf(w, "\n")
 	fmt.Fprintf(w, "    %-22s %d\n", "Audited:", report.Summary.AuditedCount)
 	fmt.Fprintf(w, "    %-22s %s%d%s\n", "Passed:", "\033[32m", report.Summary.PassedCount, resetColor)
-	fmt.Fprintf(w, "    %-22s %s%d%s\n", "With Findings:", "\033[33m", report.Summary.FailedCount, resetColor)
+	fmt.Fprintf(w, "    %-22s %s%d%s\n", "With Issues:", "\033[33m", report.Summary.FailedCount, resetColor)
 	fmt.Fprintf(w, "    %-22s \033[90m%d\033[0m\n", "Not Applicable:", report.Summary.NACount)
 	fmt.Fprintf(w, "\n")
 }
@@ -223,10 +342,61 @@ func (r *ConsoleReporter) writeTopActions(w io.Writer, report *types.Report) {
 	for i, action := range report.Summary.TopActions {
 		sc := action.Severity.Color()
 		icon := severityIcon(action.Severity)
-		fmt.Fprintf(w, "    %d.  %s\n", i+1, action.Action)
+
+		actionText := action.Action
+		var cmdLine string
+		if strings.HasPrefix(actionText, "Run with: ") {
+			cmdLine = strings.TrimPrefix(actionText, "Run with: ")
+			actionText = "Re-run the audit with root privileges"
+		}
+
+		fmt.Fprintf(w, "    %d.  %s\n", i+1, actionText)
+		if cmdLine != "" {
+			fmt.Fprintf(w, "\n")
+			fmt.Fprintf(w, "        \033[33m%s\033[0m\n", cmdLine)
+			fmt.Fprintf(w, "\n")
+		}
 		fmt.Fprintf(w, "        %s%s %s%s \u00b7  %s\n", sc, icon, resetColor, action.FindingID, action.Priority.String())
 		fmt.Fprintf(w, "\n")
 	}
+}
+
+type findingGroup struct {
+	ID         string
+	Title      string
+	Severity   types.Severity
+	Risk       string
+	Solution   string
+	Reference  string
+	Items      []types.Finding
+}
+
+func groupFindings(findings []types.Finding) []findingGroup {
+	var groups []findingGroup
+	for _, f := range findings {
+		key := f.ID + "|" + f.Severity.String() + "|" + f.Risk + "|" + f.Solution
+		found := false
+		for i, g := range groups {
+			gkey := g.ID + "|" + g.Severity.String() + "|" + g.Risk + "|" + g.Solution
+			if gkey == key {
+				groups[i].Items = append(groups[i].Items, f)
+				found = true
+				break
+			}
+		}
+		if !found {
+			groups = append(groups, findingGroup{
+				ID:        f.ID,
+				Title:     f.Title,
+				Severity:  f.Severity,
+				Risk:      f.Risk,
+				Solution:  f.Solution,
+				Reference: f.Reference,
+				Items:     []types.Finding{f},
+			})
+		}
+	}
+	return groups
 }
 
 func (r *ConsoleReporter) writeFindings(w io.Writer, report *types.Report) {
@@ -241,43 +411,75 @@ func (r *ConsoleReporter) writeFindings(w io.Writer, report *types.Report) {
 	r.writeLine(w, "  ── Findings ────────────────────────────────────────────")
 	fmt.Fprintf(w, "\n")
 
-	for _, f := range report.Findings {
-		r.writeFinding(w, f)
+	groups := groupFindings(report.Findings)
+	for _, g := range groups {
+		r.writeFindingGroup(w, g)
 	}
 }
 
-func (r *ConsoleReporter) writeFinding(w io.Writer, f types.Finding) {
-	sc := f.Severity.Color()
-	icon := severityIcon(f.Severity)
+func (r *ConsoleReporter) writeFindingGroup(w io.Writer, g findingGroup) {
+	sc := g.Severity.Color()
+	icon := severityIcon(g.Severity)
 
-	fmt.Fprintf(w, "    %s%s%s  %s  %s\n", sc, icon, resetColor, f.ID, f.Title)
+	needsNoAction := strings.HasPrefix(strings.ToLower(g.Solution), "no action")
+	needsAction := !needsNoAction && g.Severity == types.SeverityInfo
 
-	desc := wrapText(f.Description, 68)
-	for _, line := range desc {
-		fmt.Fprintf(w, "      %s\n", line)
+	riskLabel := "Risk"
+	if g.Severity == types.SeverityInfo {
+		riskLabel = "Explanation"
 	}
 
-	meta := fmt.Sprintf("%s%s \u00b7  %s \u00b7  %s \u00b7  +%d pts%s",
-		sc, f.Priority.String(),
-		f.Difficulty.String(),
-		f.EstimatedFixTime,
-		f.ScoreGain, resetColor)
-	writeLabelledLines(w, "Risk", f.Risk, 68)
-	writeLabelledLines(w, "Fix", f.Solution, 68)
-	fmt.Fprintf(w, "      %s\n", meta)
-
-	if f.File != "" {
-		loc := f.File
-		if f.Line > 0 {
-			loc += fmt.Sprintf(":%d", f.Line)
+	if len(g.Items) == 1 {
+		f := g.Items[0]
+		fmt.Fprintf(w, "    %s%s%s  %s  %s\n", sc, icon, resetColor, f.ID, f.Title)
+		desc := wrapText(f.Description, 68)
+		for _, line := range desc {
+			fmt.Fprintf(w, "      %s\n", line)
 		}
-		fmt.Fprintf(w, "      File  %s\n", loc)
+		writeLabelledLines(w, riskLabel, g.Risk, 68)
+		writeLabelledLines(w, "Fix", g.Solution, 68)
+		switch {
+		case needsAction:
+			fmt.Fprintf(w, "      %s\n", "\033[33mManual action required\033[0m")
+		case f.Severity == types.SeverityInfo || needsNoAction:
+			fmt.Fprintf(w, "      %s\n", "\033[36mInformational only \u00b7 No remediation required\033[0m")
+		default:
+			fmt.Fprintf(w, "      %s%s \u00b7  %s \u00b7  %s \u00b7  +%d pts%s\n",
+				sc, f.Priority.String(), f.Difficulty.String(), f.EstimatedFixTime, f.ScoreGain, resetColor)
+		}
+		if f.File != "" {
+			loc := f.File
+			if f.Line > 0 {
+				loc += fmt.Sprintf(":%d", f.Line)
+			}
+			fmt.Fprintf(w, "      File  %s\n", loc)
+		}
+		if f.Reference != "" {
+			fmt.Fprintf(w, "      Ref   %s\n", f.Reference)
+		}
+	} else {
+		fmt.Fprintf(w, "    %s%s%s  %s  %s\n", sc, icon, resetColor, g.ID, g.Title)
+		fmt.Fprintf(w, "      \033[90mLocal services (accessible only from this machine):\033[0m\n")
+		for _, f := range g.Items {
+			addr := extractAddress(f.Description)
+			fmt.Fprintf(w, "      \033[36m\u2022 %s\033[0m\n", addr)
+		}
+		writeLabelledLines(w, riskLabel, g.Risk, 68)
+		writeLabelledLines(w, "Fix", g.Solution, 68)
+		switch {
+		case needsAction:
+			fmt.Fprintf(w, "      %s\n", "\033[33mManual action required\033[0m")
+		case g.Severity == types.SeverityInfo || needsNoAction:
+			fmt.Fprintf(w, "      %s\n", "\033[36mInformational only \u00b7 No remediation required\033[0m")
+		default:
+			fmt.Fprintf(w, "      %s%s \u00b7  %s \u00b7  %s \u00b7  +%d pts%s\n",
+				sc, g.Items[0].Priority.String(), g.Items[0].Difficulty.String(),
+				g.Items[0].EstimatedFixTime, g.Items[0].ScoreGain, resetColor)
+		}
+		if g.Reference != "" {
+			fmt.Fprintf(w, "      Ref   %s\n", g.Reference)
+		}
 	}
-
-	if f.Reference != "" {
-		fmt.Fprintf(w, "      Ref   %s\n", f.Reference)
-	}
-
 	fmt.Fprintf(w, "\n")
 }
 
@@ -309,9 +511,9 @@ func writeLabelledLines(w io.Writer, label, text string, width int) {
 	if len(lines) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "      %-6s%s\n", label+":", lines[0])
+	fmt.Fprintf(w, "      %-13s%s\n", label+":", lines[0])
 	for _, line := range lines[1:] {
-		fmt.Fprintf(w, "      %-6s%s\n", "", line)
+		fmt.Fprintf(w, "      %-13s%s\n", "", line)
 	}
 }
 
@@ -359,6 +561,22 @@ func trimLeftSpaces(runes []rune) []rune {
 func wrapSummary(text string, width int) string {
 	lines := wrapText(text, width)
 	return strings.Join(lines, "\n    ")
+}
+
+func extractAddress(desc string) string {
+	for _, prefix := range []string{"listening on ", "is open on "} {
+		parts := strings.SplitN(desc, prefix, 2)
+		if len(parts) == 2 {
+			tokens := strings.Fields(parts[1])
+			if len(tokens) > 0 {
+				return strings.TrimRight(tokens[0], ".,")
+			}
+		}
+	}
+	if len(desc) > 60 {
+		return desc[:60] + "..."
+	}
+	return desc
 }
 
 func label(s string) string {

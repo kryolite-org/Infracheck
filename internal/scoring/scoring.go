@@ -336,7 +336,7 @@ func buildAssessment(findings []types.Finding, score int) types.OverallAssessmen
 	case types.SeverityLow:
 		riskLevel = "Low"
 	case types.SeverityInfo:
-		riskLevel = "Info"
+		riskLevel = "Informational"
 		}
 	}
 
@@ -344,14 +344,20 @@ func buildAssessment(findings []types.Finding, score int) types.OverallAssessmen
 	hasCritical := false
 	hasHigh := false
 	hasMedium := false
+	hasNonInfo := false
 	for _, f := range findings {
 		switch f.Severity {
 		case types.SeverityCritical:
 			hasCritical = true
+			hasNonInfo = true
 		case types.SeverityHigh:
 			hasHigh = true
+			hasNonInfo = true
 		case types.SeverityMedium:
 			hasMedium = true
+			hasNonInfo = true
+		case types.SeverityLow:
+			hasNonInfo = true
 		}
 	}
 	switch {
@@ -361,21 +367,33 @@ func buildAssessment(findings []types.Finding, score int) types.OverallAssessmen
 		workPriority = "Short-term"
 	case hasMedium:
 		workPriority = "Short-term"
-	case len(findings) > 0:
+	case hasNonInfo:
 		workPriority = "Long-term"
+	case len(findings) > 0:
+		workPriority = "Not required"
 	default:
 		workPriority = "Maintenance"
 	}
 
 	n := len(findings)
 	pendingGain := 0
+	hasActionableInfo := false
 	for _, f := range findings {
 		pendingGain += f.ScoreGain
+		if f.Severity == types.SeverityInfo && !strings.HasPrefix(strings.ToLower(f.Solution), "no action") {
+			hasActionableInfo = true
+		}
 	}
 
-	summary := fmt.Sprintf("Infrastructure scored %d/100.", score)
+	summary := fmt.Sprintf("Overall health: %s (%d/100).", health, score)
 	if n == 0 {
 		summary += " No issues detected."
+	} else if !hasNonInfo {
+		if hasActionableInfo {
+			summary += " No security issues found. Some checks need elevated privileges."
+		} else {
+			summary += " All findings are informational only. No action required."
+		}
 	} else {
 		actionable := 0
 		for _, f := range findings {

@@ -152,8 +152,8 @@ var htmlTemplate = `<!DOCTYPE html>
     </div>
     <div class="assessment-details">
       <div class="assessment-row"><span class="assessment-label">Health</span><span class="assessment-value {{.Report.Assessment.Health | toLower}}">{{.Report.Assessment.Health}}</span></div>
-      <div class="assessment-row"><span class="assessment-label">Risk Level</span><span class="assessment-value {{.Report.Assessment.RiskLevel | toLower}}">{{.Report.Assessment.RiskLevel}}</span></div>
-      <div class="assessment-row"><span class="assessment-label">Priority</span><span class="assessment-value {{.Report.Assessment.WorkPriority | toLower}}">{{.Report.Assessment.WorkPriority}}</span></div>
+      <div class="assessment-row"><span class="assessment-label">Highest Risk</span><span class="assessment-value {{.Report.Assessment.RiskLevel | toLower}}">{{.Report.Assessment.RiskLevel}}</span></div>
+      <div class="assessment-row"><span class="assessment-label">Action Required</span><span class="assessment-value {{.Report.Assessment.WorkPriority | toLower}}">{{.Report.Assessment.WorkPriority}}</span></div>
       <div class="assessment-summary">{{.Report.Assessment.Summary}}</div>
     </div>
   </div>
@@ -162,7 +162,7 @@ var htmlTemplate = `<!DOCTYPE html>
   <div class="exec-grid">
     <div class="exec-item"><div class="num">{{.Report.Summary.ChecksTotal}}</div><div class="lbl">Checks</div></div>
     <div class="exec-item"><div class="num" style="color:#3fb950">{{.Report.Summary.ChecksPassed}}</div><div class="lbl">Passed</div></div>
-    <div class="exec-item"><div class="num" style="color:#ff7b72">{{.Report.Summary.ChecksFailed}}</div><div class="lbl">Failed</div></div>
+    <div class="exec-item"><div class="num" style="color:#3fb950">{{.Report.Summary.ChecksFailed}}</div><div class="lbl">Findings</div></div>
     <div class="exec-item"><div class="num" style="color:#d29922">{{.Report.Summary.TotalFindings}}</div><div class="lbl">Issues</div></div>
     <div class="exec-item"><div class="num" style="color:#58a6ff">{{.Report.Summary.TotalFixTime}}</div><div class="lbl">Fix Time</div></div>
   </div>

@@ -147,9 +147,11 @@ func checkOpenPorts(data *types.LinuxData) []types.Finding {
 
 		risk := "Open ports increase the attack surface. Each open port is a potential entry point for attackers"
 		solution := "Close unused ports with iptables/ufw. Ensure only necessary services are listening"
+		title := "Open TCP port detected"
 		if severity == types.SeverityInfo {
-			risk = "Service bound to localhost only. Exposure is limited to the local machine"
-			solution = "No action needed if the service is intended to be local-only"
+			title = "Local-only service detected"
+			risk = "This service is only reachable from your own computer. It is not exposed to the Internet."
+			solution = "No action needed. This service is intentionally local-only."
 		} else if severity == types.SeverityLow {
 			risk = "Service is bound to 0.0.0.0 (all interfaces), exposing it to the network"
 			solution = "Bind the service to 127.0.0.1 if local-only access is intended, or restrict access with a firewall"
@@ -159,7 +161,7 @@ func checkOpenPorts(data *types.LinuxData) []types.Finding {
 			ID:               "LINUX-003",
 			Category:         types.CategoryLinux,
 			Severity:         severity,
-			Title:            "Open TCP port detected",
+			Title:            title,
 			Description:      openPortDescription(port),
 			Risk:             risk,
 			Solution:         solution,
@@ -290,11 +292,11 @@ func checkFirewall(data *types.LinuxData) []types.Finding {
 	var findings []types.Finding
 	switch data.FirewallStatus {
 	case types.FirewallUnknown:
-		desc := "Firewall status could not be verified due to insufficient privileges. Run as root to check iptables, nftables, and ufw status."
-		solution := "Run the audit as root or with sudo privileges to enable firewall detection"
+		desc := "Firewall could not be checked. Reason: the audit was not run as root."
+		solution := "Run with: sudo infracheck audit"
 		if data.InContainer {
-			desc = "Firewall status could not be verified because the audit is running inside a container. The host's firewall is managed outside the container and cannot be assessed from within."
-			solution = "Audit the host system directly (not from inside a container) to verify firewall status"
+			desc = "Firewall could not be checked. Reason: the audit is running inside a container, which cannot access the host firewall."
+			solution = "Run the audit on the host system directly (not from inside a container)"
 		}
 		findings = append(findings, types.Finding{
 			ID:               "LINUX-020",
@@ -551,6 +553,13 @@ func checkKernelVersion(data *types.LinuxData) []types.Finding {
 func openPortDescription(port types.LinuxPortInfo) string {
 	if port.Process != "" {
 		return fmt.Sprintf("Port %d (%s) is open on %s - Process: %s", port.Port, port.Protocol, port.Address, port.Process)
+	}
+	addr := port.Address
+	if idx := strings.LastIndex(addr, ":"); idx >= 0 {
+		addr = addr[:idx]
+	}
+	if addr == "127.0.0.1" || addr == "::1" || addr == "localhost" {
+		return fmt.Sprintf("A service on port %d (%s) is listening on %s. This service is only accessible from this machine.", port.Port, port.Protocol, port.Address)
 	}
 	return fmt.Sprintf("Port %d (%s) is open on %s", port.Port, port.Protocol, port.Address)
 }

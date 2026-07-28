@@ -1,42 +1,49 @@
-Functional Source License, Version 1.1, Apache 2.0 Future License
+Functional Source License 1.1
+Future License: Apache License 2.0
 
-Abbreviation: FSL-1.1-Apache-2.0
+SPDX-License-Identifier: LicenseRef-FSL-1.1-Apache-2.0
 
-Notice
-
-Copyright 2026 [TU NOMBRE O EL NOMBRE DE KRYOLITE-ORG]
+Copyright (c) 2026 Kryolite-Org
 
 1. Grant
 
-Subject to the terms and conditions of this License, the Licensor hereby
-grants to each recipient of the Software ("you") a non-exclusive,
-royalty-free, worldwide, non-sublicensable, non-transferable license to
-use, copy, distribute, make available, and prepare derivative works of
-the Software, in each case subject to the limitations and conditions
-below.
+Subject to the terms of this License, the Licensor grants you a
+worldwide, non-exclusive, royalty-free, non-transferable and
+non-sublicensable license to use, copy, modify and distribute the
+Software.
 
-2. Limitations
+2. Restrictions
 
-You may not make the functionality of the Software available to third
-parties as a service that is a commercial substitute for the Software
-or that competes with the Software, whether such service is offered
-directly, indirectly, or as part of a broader offering.
+During the Functional Source License period, you may not:
 
-You may not circumvent the limitations above by combining the Software
-with other software or services.
+- sell the Software as a standalone product;
+- offer the Software, or substantially similar functionality, as a
+  competing commercial product;
+- provide the Software as a hosted or managed service that competes
+  with the Software;
+- circumvent these restrictions by combining the Software with other
+  software or services.
 
-Any violation of the limitations above automatically terminates your
-rights under this License for the current and any other versions of
-the Software.
+These restrictions do not prevent you from using the Software for
+internal business purposes, production environments or commercial
+operations where the Software is merely used as a tool and is not the
+product or service being offered.
+
+Any violation of these restrictions immediately terminates all rights
+granted under this License.
 
 3. Future License
 
-Every version of the Software first made available under this License
-will, ten years after that date, also become available under the
-Apache License, Version 2.0.
+Beginning ten (10) years after the first public release of each version,
+that version will automatically be relicensed under the Apache License,
+Version 2.0.
 
 4. Disclaimer
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED. IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY
-CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR LICENSOR
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR ITS USE.

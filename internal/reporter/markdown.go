@@ -56,14 +56,18 @@ func (r *MarkdownReporter) generate(report *types.Report) (string, error) {
 	writeln(fmt.Sprintf("| Metric | Value |"))
 	writeln(fmt.Sprintf("|--------|-------|"))
 	writeln(fmt.Sprintf("| Infrastructure Health | **%s** |", report.Assessment.Health))
-	writeln(fmt.Sprintf("| Risk Level | **%s** |", report.Assessment.RiskLevel))
-	writeln(fmt.Sprintf("| Work Priority | **%s** |", report.Assessment.WorkPriority))
+	writeln(fmt.Sprintf("| Highest Risk | **%s** |", report.Assessment.RiskLevel))
+	writeln(fmt.Sprintf("| Action Required | **%s** |", report.Assessment.WorkPriority))
 	writeln("")
 	writeln(report.Assessment.Summary)
 	writeln("")
 	writeln(fmt.Sprintf("| Measure | Value |"))
 	writeln(fmt.Sprintf("|---------|-------|"))
-	writeln(fmt.Sprintf("| Checks | %d total · %d passed · %d failed |", report.Summary.ChecksTotal, report.Summary.ChecksPassed, report.Summary.ChecksFailed))
+	failedLabel := "failed"
+	if isAllInformational(report) {
+		failedLabel = "informational"
+	}
+	writeln(fmt.Sprintf("| Checks | %d total · %d passed · %d %s |", report.Summary.ChecksTotal, report.Summary.ChecksPassed, report.Summary.ChecksFailed, failedLabel))
 	writeln(fmt.Sprintf("| Issues | %d |", report.Summary.TotalFindings))
 	writeln(fmt.Sprintf("| Fix Time | %s |", report.Summary.TotalFixTime))
 	writeln("")
